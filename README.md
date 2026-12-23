@@ -29,7 +29,7 @@ The job went loud and every witness saw the black jacket. Your car is round the 
 
 ## Weapons in the bag
 
-![Lucia's bag open on its two weapon places, next to a picture of her blue gym duffel](docs/screens/weapons.jpg)
+![Lucia's bag with a Duke 556 in the first weapon place and the second one empty](docs/screens/weapons.jpg)
 
 *The weapons page of the F2 panel, with two places for each character.*
 
