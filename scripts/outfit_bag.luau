@@ -1,4 +1,5 @@
 -- Outfit Bag: carry up to three outfits in a designer bag from your trunk and change into them anywhere.
+-- Modified version: the same bag also holds two weapons (search for "arms"). Based on Outfit-Bag 2.0.0 by 1FalseMemory (MIT).
 -- Made for VISE 0.9.1 / 0.9.5, GTA VI 1.0.2.1. Story mode.
 --
 --   B             : at an open trunk: take the outfit bag out, or put it back
@@ -11,6 +12,7 @@
 --   3             : hair: keep the hair you have now (normal), or bring back the hair you packed the outfit with
 --   4             : keep the bag on while you ride a bike: off (normal) or on
 --   5             : route to the nearest clothing store that sells the bags
+--   1 / 2         : the bag's outfits / its weapons (Enter: pack the weapon in your hand, or take one out)
 --   Q / E, 8      : while you choose a bag you wear: turn the camera round it, change how close it is
 --
 -- Jason and Lucia each have their own outfits and their own bags. The bags themselves are in mods\stream\addon (obag_*)
@@ -189,8 +191,8 @@ local function no_vehicle()
     end
     return trunk.at or not handle(call("PED::GET_VEHICLE_PED_IS_USING", "h,b->h", me, false))
 end
--- nil when you can change, or why not
-local function busy()
+-- nil when you can change, or why not. fight = a fight is no reason (weapons)
+local function busy(fight)
     if not me or call("ENTITY::IS_ENTITY_DEAD", "h->b", me) == true then
         return "Not now."
     elseif not no_vehicle() then
@@ -200,7 +202,7 @@ local function busy()
     elseif call("PED::IS_PED_RAGDOLL", "h->b", me) == true or call("PED::IS_PED_FALLING", "h->b", me) == true
         or call("ENTITY::IS_ENTITY_IN_AIR", "h->b", me) == true then
         return "Get your feet on the ground first."
-    elseif clock - trouble_at < TROUBLE then
+    elseif not fight and clock - trouble_at < TROUBLE then
         return "Not in a fight. Give it a few seconds."
     end
     return nil
@@ -2161,6 +2163,495 @@ function shops.tick()
     end
 end
 
+-- ---- Weapons: two places for each of them, in the same bag as the outfits ----
+-- The game keeps, with each weapon you own, who carries it. A packed weapon is carried by nobody, as when you drop one: it
+-- leaves the weapon wheel, and its colours and accessories stay with it. Nothing is destroyed, whatever stops halfway.
+-- Places without a "guid" are from before that and hold only the weapon's kind: those are given back new.
+-- One table: the script is close to the most locals Luau allows.
+local arms = { SLOTS = 2, at = 1, jason = {}, lucia = {}, move = nil, ped = nil, noted = false, look = 0.0, tries = 0, hidden = {} }
+arms.UNARMED = 0x5595784F -- what the game has you own for empty hands: any other hash changes nothing
+arms.NOTHING = 0xA2719263 -- the older one, which it may still answer with
+arms.REASON = 0xE5191663 -- the game's own reason for an inventory change
+arms.HOLSTER, arms.LAST, arms.BACK, arms.GIVE, arms.AMMO = 0.6, 3.0, 2.0, 6.0, 0.5 -- seconds each step may take
+arms.NAMES = { -- as in vise-menu's weapon list
+    [0x072B3FF4] = "jason",
+    [0xD058819F] = "lucia",
+    [0x63701876] = "Duke 1922",
+    [0x29EB8AE0] = "Fairview Kalinga .50",
+    [0xB46F4EFE] = "Girardi ES18",
+    [0x362C337E] = "Girardi ES9",
+    [0x5875B5DC] = "Klose K17",
+    [0x58A6DAA2] = "Klose K17 MCD",
+    [0x9FCAD864] = "Schlamm DRX",
+    [0xA0F6D6A7] = "Scorpio Nipper .38",
+    [0x7F0243FE] = "Pistol",
+    [0x63900E61] = "Duke Mustang .357",
+    [0xB0942FB7] = "Hawk & Little .38",
+    [0x796A1F2A] = "Hawk & Little Morgan",
+    [0xA96D4140] = "Scorpio Akulus",
+    [0x40C2BFB8] = "Wortham WCR1",
+    [0x78F78BAD] = "AdB PD-90",
+    [0x5EA6E528] = "BZI Vatra",
+    [0x3B209582] = "Deever Tech DSG",
+    [0x42A2194A] = "Schlamm DW-9",
+    [0x9B877501] = "Vom Feuer VF5",
+    [0xEDDA1BF8] = "Vom Feuer VF5C",
+    [0x241C85A2] = "Wortham W-10",
+    [0x817F229B] = "Zhang Wu Type 9",
+    [0x73C0E6BD] = "Fortune & Son Gorse 425",
+    [0xF238661C] = "Fortune & Son Moreland 850",
+    [0x2E40179C] = "Girardi AZ1200",
+    [0xA4C51AAE] = "Girardi Super400",
+    [0x218CBD7D] = "Girardi Verro",
+    [0x8A47693C] = "Goodwin Comshot 12",
+    [0x62315124] = "Kozlov KVGA-12",
+    [0x6EE185AC] = "Mason & Keen Longshot",
+    [0xDD26FA33] = "Mason & Keen Shortstraw",
+    [0x3A7F4DE1] = "Shrewsbury Drifter",
+    [0xF6A49C8C] = "Shrewsbury Hobo",
+    [0xE33BF980] = "Shotgun",
+    [0xD20C3144] = "AdB FRA",
+    [0x298D4E30] = "Duke 556",
+    [0x1CDD313E] = "Hillinger Heathen",
+    [0x01B42DD9] = "Kozlov Hind",
+    [0x5DD5E66D] = "Kozlov KZ-59",
+    [0xB371B958] = "Vom Feuer VF-G1",
+    [0xE685E32F] = "Hawk & Little Mediator",
+    [0xACBF3E81] = "Hillinger M306",
+    [0xCF339C0D] = "Hillinger M306 TMR",
+    [0x77080F3E] = "Wortham W-14",
+    [0x5694B416] = "Wortham W-22",
+    [0xA13BCF8E] = "Assault Rifle",
+    [0xF6F083A9] = "Fairview FF-50",
+    [0x2F824957] = "Fairview FF-SR",
+    [0x13A8DC79] = "Fortune & Son Laird 350",
+    [0x3DB03763] = "Shrewsbury SM-69",
+    [0xC4E9D4ED] = "Shrewsbury SMS-01",
+    [0xD1882243] = "AdB M350 Combat MG",
+    [0xF2FB85F4] = "Goodwin LMG 6",
+    [0x9C7767FE] = "Arras Bullhead",
+    [0x7115D13A] = "Deever Tech GLR40",
+    [0x1FEF3CBD] = "Hauners H-AT RPG",
+    [0x9A605B86] = "Hillinger Boomer",
+    [0xCECD88AB] = "Arras Flasher",
+    [0x5DDF8E20] = "Hauners H-AT (Homing)",
+    [0x82ACE2D4] = "Flash Grenade",
+    [0xC24E18BF] = "Frag Grenade",
+    [0x517AB3F0] = "Molotov",
+    [0x25EAE03C] = "Sticky Bomb",
+    [0xA856495A] = "Aluminum Bat",
+    [0x29E48687] = "Baseball Bat",
+    [0x304358ED] = "Baton",
+    [0xE9578D10] = "Brass Knuckles",
+    [0x8D6185FC] = "Bushcraft Knife",
+    [0x98E79C22] = "Chef's Knife",
+    [0xF59F9D17] = "Claw Hammer",
+    [0xD5B28DE0] = "Cleaver",
+    [0x92B24A47] = "Club Hammer",
+    [0x4969611C] = "Combat Knife",
+    [0xD39BACD9] = "Crowbar",
+    [0xEC26DA4A] = "Diving Knife",
+    [0xBB98E9A9] = "EDC Knife",
+    [0x1F1A340C] = "Fillet Knife",
+    [0x6B992EEE] = "Hunting Knife",
+    [0xED6E6008] = "Machete",
+    [0x72E7B75C] = "Mallet",
+    [0x2EDAFB4B] = "Pipe",
+    [0xDC972F17] = "Pipe Wrench",
+    [0x25DCBACC] = "Pool Cue",
+    [0xFB1F3128] = "Shovel",
+    [0x027DF103] = "Sledgehammer",
+    [0x44B3E022] = "Spade",
+    [0xA17B7528] = "Survival Knife",
+    [0x3DEF9F33] = "Switchblade",
+    [0xC64CC482] = "Torque Wrench",
+    [0x8A545EC9] = "Vegetable Knife",
+    [0x6531E559] = "Wrench",
+    [0x3BB4EDF6] = "Claw Hammer (01A)",
+    [0x573FE73A] = "Claw Hammer (03A)",
+    [0x2ADA4BA0] = "Pipe Wrench (01B)",
+    [0x57DF654F] = "Shovel (02A, Variant 1)",
+    [0xCD41EFD4] = "Shovel (02A, Variant 2)",
+    [0x535741A4] = "Wrench (04B)",
+    [0x9B1C613C] = "Binoculars",
+    [0xA6023444] = "Camera",
+    [0xCCCA787D] = "Fishing Rod",
+    [0xEBA4BBDE] = "Flashlight",
+    [0xA2FB1CAE] = "Gas Can",
+    [0xD17E2826] = "Metal Detector",
+    [0x665A20B5] = "Basketball",
+    [0x0208AC5F] = "Driver",
+    [0xB77A8708] = "Easter Egg",
+    [0x300AEA9F] = "Football",
+    [0x2B14D923] = "Iron",
+    [0x9BFBEA47] = "Mini Football",
+    [0x74FBF8D2] = "Mini Putter",
+    [0x1D1EABBB] = "Putter",
+    [0x7B806ACE] = "Tennis Racket",
+    [0xC35C9BF1] = "Volleyball",
+    [0x6D3C24F6] = "Wedge",
+    [0x48281305] = "Wheee Disc",
+    [0xA120AF7B] = "Binoculars (High-Tech)",
+}
+function arms.name(hash)
+    return arms.NAMES[hash] or string.format("Weapon %08X", hash)
+end
+-- Grenades and the like: the game counts them, and the count does not survive the bag
+arms.THROWN = { [0x82ACE2D4] = true, [0xC24E18BF] = true, [0x517AB3F0] = true, [0x25EAE03C] = true }
+function arms.thrown(hash)
+    return arms.THROWN[hash] == true or call("WEAPON::_IS_WEAPON_THROWABLE", "u32->b", hash) == true
+end
+function arms.full() -- short, like every message here: the game's notice cuts a long line
+    tell("No room. Pack or drop a weapon first.")
+end
+function arms.count(person)
+    local n = 0
+    for slot = 1, arms.SLOTS do
+        n = n + (arms[person][slot] and 1 or 0)
+    end
+    return n
+end
+function arms.save(person, slot)
+    return store("weapon_" .. person .. "_" .. slot, arms[person][slot])
+end
+for _, person in ipairs({ "jason", "lucia" }) do
+    for slot = 1, arms.SLOTS do
+        local v = load_value("weapon_" .. person .. "_" .. slot)
+        if type(v) == "table" and type(v.hash) == "number" and v.hash ~= 0 then
+            arms[person][slot] = { hash = v.hash, guid = type(v.guid) == "string" and #v.guid == 32 and v.guid or nil, ammo_type = type(v.ammo_type) == "number" and v.ammo_type or nil, ammo = type(v.ammo) == "number" and v.ammo or nil }
+        end
+    end
+end
+function arms.note(v) -- nil: done
+    return store("weapon_move_" .. who, v)
+end
+-- true / false, or nil without an answer: that must never count as "it's gone"
+function arms.has(hash)
+    local yes = call("WEAPON::HAS_PED_GOT_WEAPON", "h,u32,i32,b->b", me, hash, 0, false)
+    if type(yes) == "boolean" then
+        return yes
+    end
+    return nil
+end
+function arms.equip(hash)
+    call("WEAPON::SET_CURRENT_PED_WEAPON", "h,u32,b,i32,b,b,i32->", me, hash, true, 0, false, false, 0)
+end
+function arms.held()
+    local out = buffer.create(4)
+    if call("WEAPON::GET_CURRENT_PED_WEAPON", "h,buf,i32,b->b", me, out, 0, false) ~= true then
+        return nil
+    end
+    local hash = buffer.readu32(out, 0)
+    return hash ~= 0 and hash ~= arms.UNARMED and hash ~= arms.NOTHING and hash or nil
+end
+function arms.ammo_of(ammo_type)
+    local n = ammo_type and call("WEAPON::GET_PED_AMMO_BY_TYPE", "h,u32->i32", me, ammo_type)
+    return type(n) == "number" and n >= 0 and n or nil
+end
+function arms.hex(guid)
+    return string.format("%08X%08X%08X%08X", buffer.readu32(guid, 0), buffer.readu32(guid, 4), buffer.readu32(guid, 8), buffer.readu32(guid, 12))
+end
+function arms.guid(hex)
+    local guid = buffer.create(16)
+    for i = 0, 3 do
+        buffer.writeu32(guid, i * 4, tonumber(string.sub(hex, i * 8 + 1, i * 8 + 8), 16) or 0)
+    end
+    return guid
+end
+-- Is this very weapon still among your things, carried or not? nil without an answer
+function arms.owned(hex)
+    local own = call("INVENTORY::_INVENTORY_GET_INVENTORY_ID_FROM_PED", "h->i32", me)
+    local yes = type(own) == "number" and call("INVENTORY::INVENTORY_GET_INVENTORY_ITEM", "i32,buf,buf->b", own, arms.guid(hex), buffer.create(256))
+    if type(yes) == "boolean" and type(own) == "number" then
+        return yes
+    end
+    return nil
+end
+-- Carried by nobody, or by you again. The second name is misleading: it hands the weapon to the inventory's owner
+function arms.carry(hex, yes)
+    local own = call("INVENTORY::_INVENTORY_GET_INVENTORY_ID_FROM_PED", "h->i32", me)
+    if type(own) ~= "number" then
+        return "no inventory"
+    end
+    local done, why = call(yes and "INVENTORY::_REMOVE_INVENTORY_GUID_FOR_MOVE" or "INVENTORY::_REMOVE_INVENTORY_ITEM_BY_GUID", "i32,buf->i32", own, arms.guid(hex))
+    return why or tostring(done)
+end
+-- In case the game still shows a packed weapon on your body
+function arms.show(point, yes)
+    arms.hidden[point] = not yes or nil
+    call("WEAPON::_SET_PED_WEAPON_ATTACH_POINT_VISIBILITY", "h,i32,b->", me, point, yes)
+end
+function arms.cover()
+    for point = 2, 17 do -- 0 and 1 are your hands
+        local g, inside = buffer.create(16), false
+        if call("WEAPON::GET_PED_WEAPON_GUID_AT_ATTACH_POINT", "h,buf,i32,b->b", me, g, point, false) == true then
+            for slot = 1, arms.SLOTS do
+                inside = inside or (arms[who][slot] ~= nil and arms[who][slot].guid == arms.hex(g))
+            end
+        end
+        if inside then
+            if not arms.hidden[point] then
+                log("weapon: hidden at " .. point)
+            end
+            arms.show(point, false)
+        elseif arms.hidden[point] then
+            arms.show(point, true)
+        end
+    end
+end
+-- A loaded save can have you carry a weapon that is in the bag: put it away again. A few tries only, since it can also be
+-- another weapon of the same kind
+function arms.keep(dt)
+    arms.look = arms.look - dt
+    if arms.look > 0.0 or arms.move then
+        return
+    end
+    arms.look = 1.0
+    local any, twice = false, false
+    for slot = 1, arms.SLOTS do
+        local o = arms[who][slot]
+        if o and o.guid then
+            any = true
+            if arms.tries < 5 and arms.has(o.hash) == true then
+                twice = true
+                local g = buffer.create(16)
+                if call("WEAPON::_GET_CURRENT_PED_WEAPON_GUID", "h,buf->b", me, g) == true and arms.hex(g) == o.guid then
+                    arms.equip(arms.UNARMED) -- first out of your hand, then away
+                else
+                    log("weapon: in the bag, but you carry one: " .. arms.name(o.hash) .. ", " .. arms.carry(o.guid, false))
+                end
+            end
+        end
+    end
+    arms.tries = arms.tries + (twice and 1 or 0)
+    if any or next(arms.hidden) then
+        arms.cover()
+    end
+end
+function arms.free() -- the script stops
+    for point = 2, 17 do
+        if me and arms.hidden[point] then
+            arms.show(point, true)
+        end
+    end
+end
+-- Where on you the game still shows it, for the log
+function arms.seen(guid)
+    local at = {}
+    for point = 0, 17 do
+        local g = buffer.create(16)
+        if call("WEAPON::GET_PED_WEAPON_GUID_AT_ATTACH_POINT", "h,buf,i32,b->b", me, g, point, false) == true and arms.hex(g) == guid then
+            at[#at + 1] = tostring(point)
+        end
+    end
+    return #at > 0 and table.concat(at, ",") or "nowhere"
+end
+function arms.ready()
+    local why = busy(true)
+    if why then
+        tell(why)
+    elseif not has_bag() then
+        tell("Take the bag out of your trunk first.")
+    elseif arms.move or not arms.noted then
+        tell("One moment: a weapon is on its way.")
+    elseif change then
+        tell("Not now.")
+    else
+        return true
+    end
+    return false
+end
+function arms.pack(slot)
+    if not arms.ready() or arms[who][slot] then
+        return false
+    end
+    local hash = arms.held()
+    if not hash then
+        tell("Hold the weapon you want to pack.")
+        return false
+    elseif arms.thrown(hash) then
+        tell("Throwables can't go in the bag.")
+        return false
+    end
+    local guid = buffer.create(16)
+    if call("WEAPON::_GET_CURRENT_PED_WEAPON_GUID", "h,buf->b", me, guid) ~= true then
+        tell("Couldn't pack that weapon.")
+        return false
+    end
+    arms.move = { kind = "pack", hash = hash, slot = slot, t = 0.0, guid = arms.hex(guid) }
+    log("weapon: packing " .. arms.name(hash))
+    arms.equip(arms.UNARMED)
+    return true
+end
+function arms.take(slot)
+    local o = arms[who][slot]
+    if not o or not arms.ready() then
+        return false
+    end
+    local has = arms.has(o.hash)
+    if o.guid then
+        local owned = arms.owned(o.guid)
+        if has == nil or owned == nil then
+            tell("Not now.")
+            return false
+        elseif owned then
+            arms.move = { kind = "carry", hash = o.hash, slot = slot, t = 0.0, guid = o.guid }
+            log("weapon: taking out " .. arms.name(o.hash) .. ", " .. arms.carry(o.guid, true))
+            return true
+        end
+        log("weapon: no longer in the inventory: " .. arms.name(o.hash)) -- another save: better a new one than none
+    end
+    if has ~= false then
+        tell(has and "You already have this weapon." or "Not now.")
+        return false
+    end
+    if not arms.note({ kind = "take", hash = o.hash, slot = slot }) then
+        tell("Couldn't save. It stays in the bag.")
+        return false
+    end
+    local before = arms.ammo_of(o.ammo_type)
+    -- the last 0: only if there is room on you, so nothing is dropped for it
+    local done, why = call("VISE::_GIVE_ITEM_TO_PED", "h,u32,i32,i32->i32", me, o.hash, 1, 0)
+    log("weapon: taking out " .. arms.name(o.hash) .. (why and ": " .. why or ""))
+    if done ~= 1 then
+        arms.note(nil)
+        tell("Couldn't take it out.")
+        return false
+    end
+    arms.move = { kind = "take", hash = o.hash, slot = slot, t = 0.0, before = before }
+    return true
+end
+function arms.put_in(slot, hash) -- slot: another one if that has been filled
+    for i = 0, arms.SLOTS - 1 do
+        local at = (slot + i - 1) % arms.SLOTS + 1
+        if not arms[who][at] then
+            arms[who][at] = { hash = hash }
+            if arms.save(who, at) then
+                arms.note(nil)
+            end
+            return at
+        end
+    end
+    return nil
+end
+function arms.put_out(slot)
+    arms[who][slot] = nil
+    if arms.save(who, slot) then
+        arms.note(nil)
+    end
+end
+-- A move that was cut off (a crash, a loaded save, the other character): see where the weapon ended up
+function arms.settle()
+    local n = load_value("weapon_move_" .. who)
+    if type(n) ~= "table" or type(n.hash) ~= "number" or type(n.slot) ~= "number" then
+        return true
+    end
+    local has = arms.has(n.hash)
+    if has == nil then
+        return false
+    end
+    local o = arms[who][n.slot]
+    if n.kind == "pack" and not has and not (o and o.hash == n.hash) then
+        arms.put_in(n.slot, n.hash)
+        tell(arms.name(n.hash) .. " is in the bag.")
+    elseif n.kind == "take" and has and o and o.hash == n.hash then
+        arms.put_out(n.slot)
+    else
+        arms.note(nil)
+    end
+    return true
+end
+function arms.tick(dt)
+    if arms.ped ~= me then
+        arms.ped, arms.move, arms.noted, arms.look, arms.tries, arms.hidden = me, nil, false, 0.0, 0, {}
+    end
+    if not me or not who then
+        return
+    end
+    arms.keep(dt)
+    if not arms.noted then
+        arms.noted = arms.settle()
+        return
+    end
+    local p = arms.move
+    if not p then
+        return
+    end
+    p.t = p.t + dt
+    if p.kind == "pack" then
+        if p.t < arms.HOLSTER then
+            return
+        elseif arms.held() == p.hash then -- still in the hand: not packed until it is out of it
+            if p.t < arms.LAST then
+                arms.equip(arms.UNARMED)
+                return
+            end
+            arms.move = nil
+            log("weapon: it does not leave the hand")
+            tell("Couldn't pack it. You keep it.")
+            return
+        end
+        -- the bag first: if anything stops here, arms.keep finishes the job
+        arms.move = nil
+        arms[who][p.slot] = { hash = p.hash, guid = p.guid }
+        if not arms.save(who, p.slot) then
+            arms[who][p.slot] = nil
+            arms.equip(p.hash)
+            tell("Couldn't save. You keep the weapon.")
+            return
+        end
+        log("weapon: put away, " .. arms.carry(p.guid, false))
+        arms.move = { kind = "away", hash = p.hash, slot = p.slot, t = 0.0, guid = p.guid }
+    elseif p.kind == "away" then
+        local has = arms.has(p.hash)
+        if has == false then
+            arms.move = nil
+            log("weapon: packed, still owned " .. tostring(arms.owned(p.guid)) .. ", seen at " .. arms.seen(p.guid))
+            tell("Packed: " .. arms.name(p.hash) .. ".")
+        elseif p.t >= arms.LAST then
+            log("weapon: you still carry it: " .. tostring(has) .. ", " .. arms.carry(p.guid, true))
+            arms.move = { kind = "carry", hash = p.hash, slot = p.slot, t = 0.0, guid = p.guid, undo = true }
+        end
+    elseif p.kind == "carry" then
+        local has = arms.has(p.hash)
+        if has == true then
+            arms.move = nil
+            local o = arms[who][p.slot]
+            arms[who][p.slot] = nil
+            if not arms.save(who, p.slot) then
+                arms[who][p.slot] = o
+                arms.carry(p.guid, false)
+                tell("Couldn't save. It stays in the bag.")
+                return
+            end
+            log("weapon: taken out")
+            arms.equip(p.hash)
+            tell(p.undo and "Couldn't pack it. You keep it." or "Taken out: " .. arms.name(p.hash) .. ".")
+        elseif p.t >= (has == false and arms.BACK or arms.GIVE) then -- longer without an answer
+            arms.move = nil
+            log("weapon: the game did not give it back")
+            arms.full()
+        end
+    elseif p.kind == "take" then
+        if arms.has(p.hash) == true then
+            local o = arms[who][p.slot]
+            arms.put_out(p.slot)
+            arms.equip(p.hash)
+            tell("Taken out: " .. arms.name(p.hash) .. ".")
+            arms.move = p.before and o.ammo and { kind = "refill", t = 0.0, ammo_type = o.ammo_type, want = p.before + o.ammo } or nil
+        elseif p.t >= arms.GIVE then
+            arms.move = nil
+            arms.note(nil)
+            arms.full()
+        end
+    elseif p.t >= arms.AMMO then
+        arms.move = nil
+        if arms.ammo_of(p.ammo_type) ~= p.want then
+            call("WEAPON::SET_PED_AMMO_BY_TYPE", "h,u32,i32,u32->", me, p.ammo_type, p.want, arms.REASON)
+        end
+    end
+end
+
 -- ---- The screen ----
 local PINK, WHITE, GREY, GOLD = { 255, 92, 158, 1 }, { 240, 240, 240, 1 }, { 150, 150, 158, 1 }, { 255, 210, 80, 1 }
 local function words(text, x, y, cap, color, face, align)
@@ -2170,7 +2661,7 @@ end
 
 local ROWS = SLOTS + 6 -- the outfits, the bag's style, its colour, how it is worn, its three keychains
 local WEAR_ROW, CHARM_ROW = SLOTS + 3, SLOTS + 4
-local bag = { is_open = false, at = 1, opened = 0, sure = nil }
+local bag = { is_open = false, at = 1, opened = 0, sure = nil, guns = false } -- guns = its weapons are shown
 function bag:_opened()
     self.is_open, self.opened, self.sure = true, clock, nil
     if self.at <= SLOTS and not has_bag() then -- the outfits are in the trunk: style and colour can be chosen
@@ -2223,6 +2714,12 @@ function bag:update()
     end
     if Input.pressed("back") or key("ESCAPE") or key(OPEN_KEY) then
         return false
+    end
+    if key("1") or key("2") then
+        self.guns, self.sure = key("2"), nil
+        return true
+    elseif self.guns then
+        return arms.update(self)
     end
     local o = bags[who][self.at]
     local step = (Input.pressed("right") and 1) or (Input.pressed("left") and -1) or nil
@@ -2293,6 +2790,41 @@ function bag:update()
     end
     return true
 end
+function arms.update(screen)
+    if Input.pressed("up") then
+        arms.at, screen.sure = (arms.at - 2) % arms.SLOTS + 1, nil
+    elseif Input.pressed("down") then
+        arms.at, screen.sure = arms.at % arms.SLOTS + 1, nil
+    elseif Input.pressed("accept") then
+        if arms[who][arms.at] then
+            return not arms.take(arms.at)
+        end
+        return not arms.pack(arms.at)
+    end
+    return true
+end
+function arms.draw(screen, wide)
+    local out = has_bag()
+    for slot = 1, arms.SLOTS do
+        local o, on = arms[who][slot], arms.at == slot
+        local y = 166 + (slot - 1) * 106
+        Draw.rect(120, y, wide, 94, on and { 255, 92, 158, 0.22 } or { 255, 255, 255, 0.05 })
+        if on then
+            Draw.rect(120, y, 6, 94, PINK)
+        end
+        words(tostring(slot), 160, y + 31, 32, on and PINK or GREY, "heavy")
+        words(o and string.upper(arms.name(o.hash)) or "EMPTY", 230, y + 21, 22, o and out and WHITE or GREY, "heavy")
+        local line = o and "ENTER: TAKE IT OUT" or "ENTER: PACK THE WEAPON IN YOUR HAND"
+        if not out then
+            line = "THE BAG IS IN YOUR TRUNK"
+        end
+        words(line, 230, y + 59, 14, on and (out and WHITE or GOLD) or GREY)
+        if o and o.ammo and o.ammo > 0 then
+            words(o.ammo .. " ROUNDS", 120 + wide - 24, y + 59, 14, GREY, "heavy", "right")
+        end
+    end
+    words("1: OUTFITS    BACKSPACE: CLOSE", 120, 822, 15, WHITE)
+end
 -- A bag's picture: the first two styles are five colours across, the new ones four, in a picture of their own
 local function draw_bag(person, style, color, x, y, side, tint)
     local row = STYLES[person][style].row
@@ -2328,12 +2860,14 @@ function bag:draw()
         Draw.rect(0, 0, W, 1080, { 5, 5, 9, 0.88 * a })
     end
     Draw.rect(0, 0, W, 4, PINK)
+    words("1    OUTFITS", 120, 34, 16, self.guns and GREY or PINK, "heavy")
+    words("2    WEAPONS  " .. arms.count(who) .. "/" .. arms.SLOTS, 350, 34, 16, self.guns and PINK or GREY, "heavy")
     words("OUTFIT BAG", 120, 70, 44, WHITE, "heavy")
     words(string.upper(who), 900, 84, 22, PINK, "heavy", "right")
     Draw.rect(120, 140, 780, 2, { 255, 255, 255, 0.12 })
     local out, m = has_bag(), mine[who]
     local wide = 780 -- the rows; the bag is on the right
-    for slot = 1, SLOTS do
+    for slot = 1, self.guns and 0 or SLOTS do
         local o, on = bags[who][slot], self.at == slot
         local y = 166 + (slot - 1) * 108
         Draw.rect(120, y, wide, 96, on and { 255, 92, 158, 0.22 } or { 255, 255, 255, 0.05 })
@@ -2363,7 +2897,7 @@ function bag:draw()
     for i, spot in ipairs(SPOTS) do
         table.insert(rows, { i == 1 and "KEYCHAIN LEFT" or spot, fit and CHARM_NAMES[m.charms[i]] or i == 1 and "NOT ON THIS BAG" or "-", not fit })
     end
-    for i, row in ipairs(rows) do
+    for i, row in ipairs(self.guns and {} or rows) do
         local on, y = self.at == SLOTS + i, 500 + (i - 1) * 52
         Draw.rect(120, y, wide, 46, on and { 255, 92, 158, 0.22 } or { 255, 255, 255, 0.05 })
         if on then
@@ -2372,8 +2906,10 @@ function bag:draw()
         words(row[1], 160, y + 15, 16, on and PINK or GREY, "heavy")
         words(on and not row[3] and "<   " .. row[2] .. "   >" or row[2], 400, y + 14, 18, row[3] and GREY or WHITE, "heavy")
     end
-    words(stock.count(who) .. " OF " .. #STYLES[who], 120 + wide - 24, 516, 14, GREY, "heavy", "right")
-    for i, c in ipairs(list) do -- every colour, the chosen one with a line under it
+    if not self.guns then
+        words(stock.count(who) .. " OF " .. #STYLES[who], 120 + wide - 24, 516, 14, GREY, "heavy", "right")
+    end
+    for i, c in ipairs(self.guns and {} or list) do -- every colour, the chosen one with a line under it
         local x = 120 + wide - 24 - (#list - i + 1) * 42
         Draw.rect(x, 552 + 8, 34, 24, PAINT[c][2])
         if i == m.color then
@@ -2398,7 +2934,10 @@ function bag:draw()
             words(TRUNK_KEY .. (any_trunk and " AT ANY CAR TAKES IT OUT" or " AT AN OPEN TRUNK TAKES IT OUT"), x, 726, 13, GREY)
         end
     end
-    if self.at > SLOTS then
+    if self.guns then
+        arms.draw(self, wide)
+        return
+    elseif self.at > SLOTS then
         words("LEFT / RIGHT: CHANGE" .. (show and "    Q / E: TURN    8: ZOOM" or "") .. "    BACKSPACE: CLOSE", 120, 822, 15, WHITE)
     else
         words("SPACE: REPLACE    LEFT / RIGHT: NAME    DELETE: TAKE OUT    BACKSPACE: CLOSE", 120, 822, 15, WHITE)
@@ -2473,7 +3012,7 @@ UI.hud(function()
         full = full + (on and 1 or 0)
         Draw.rect(tx + (slot - 1) * 34, y + 134, 28, 5, faded(on and gold or { 255, 255, 255, 0.18 }, a))
     end
-    words(full .. " OF " .. SLOTS .. " OUTFITS PACKED", tx, y + 154, 14, faded(WHITE, a))
+    words(full .. "/" .. SLOTS .. " OUTFITS    " .. arms.count(who) .. "/" .. arms.SLOTS .. " WEAPONS", tx, y + 154, 14, faded(WHITE, a))
     if not card.out then
         words("BACK IN YOUR TRUNK", x + 24, y + 204, 16, faded(gold, a), "heavy")
         return
@@ -2669,7 +3208,9 @@ local function tick(dt)
     change_tick()
     carry_tick(dt)
     grip.tick()
-    closeup.tick(dt, bag.is_open and bag.at >= CHARM_ROW and charms_fit() and bag.at - CHARM_ROW + 1 or nil, bag.is_open and bag.at > SLOTS or counter.is_open)
+    arms.tick(dt)
+    local looks = bag.is_open and not bag.guns -- at the bag itself
+    closeup.tick(dt, looks and bag.at >= CHARM_ROW and charms_fit() and bag.at - CHARM_ROW + 1 or nil, looks and bag.at > SLOTS or counter.is_open)
     if who and not change and clock >= retry_at then -- saved clothes: get them ready when the game has them
         retry_at = clock + RETRY
         for slot = 1, SLOTS do
@@ -2715,6 +3256,7 @@ vise.on_unload(function(reason)
     if reason == "shutdown" then
         return
     end
+    arms.free()
     closeup.stop(true)
     grip.let_go()
     shops.clear()
@@ -2735,4 +3277,4 @@ vise.on_unload(function(reason)
     end
 end)
 
-log("Outfit-Bag 2.0.0 loaded. " .. OPEN_KEY .. " opens the bag, " .. TRUNK_KEY .. " takes it out at an open trunk")
+log("Outfit-Bag 2.0.0 with weapons loaded. " .. OPEN_KEY .. " opens the bag, " .. TRUNK_KEY .. " takes it out at an open trunk")

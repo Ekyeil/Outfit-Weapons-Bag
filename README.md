@@ -1,11 +1,12 @@
 <p align="center">
   <img src="docs/logo.jpg" width="100%" alt="Outfit-Bag in gold letters over a Vice City sunset, with the four designer bags on a wet street">
 </p>
-<h1 align="center">Outfit-Bag</h1>
-<p align="center"><strong>Pack three complete outfits, hair included, in a designer bag and change anywhere in Story Mode.</strong></p>
-<p align="center">2.0.0 · VISE 0.9.5 · by 1FalseMemory</p>
+<h1 align="center">Outfit-Bag: Weapons Edition</h1>
+<p align="center"><strong>Three complete outfits and two weapons in one designer bag. Change and rearm anywhere in Story Mode.</strong></p>
+<p align="center">A modified version of <a href="https://github.com/1FalseMemory/Outfit-Bag">Outfit-Bag 2.0.0</a> by 1FalseMemory · GTA VI 1.0.2.1 · VISE</p>
 <p align="center">
   <a href="#installation">Installation</a> ·
+  <a href="#weapons-in-the-bag">Weapons</a> ·
   <a href="#features">Features</a> ·
   <a href="#save-your-hair-with-the-outfit">Hair</a> ·
   <a href="#your-first-outfit">First outfit</a> ·
@@ -23,6 +24,36 @@ https://github.com/user-attachments/assets/cbc0f1cd-adea-4f55-be28-e4ed7c30928a
 The job went loud and every witness saw the black jacket. Your car is round the corner. Pop the trunk, sling the bag over your shoulder, and the person who walks out of the alley is dressed for the club.
 
 **Outfit-Bag** gives Jason and Lucia their own outfit bag. It waits in the trunk of your car, sits on your back when you take it out, and holds three complete outfits for each of them. Pack a look once, then put it back on in a street, on a rooftop or in the middle of nowhere. No wardrobe, no drive home.
+
+**This version adds weapons.** The same bag also holds two weapons for each of them. A packed weapon leaves the weapon wheel, and comes back with its colors and accessories. Everything else is the original mod, whose pictures and videos are used on this page.
+
+## Weapons in the bag
+
+| | |
+| --- | --- |
+| **Two weapons each** | Jason and Lucia have separate places, next to their three outfits. |
+| **Really put away** | A packed weapon leaves your hand and the weapon wheel. |
+| **Nothing is lost** | Colors, accessories and other changes are still on it when you take it out. |
+| **Saved** | It is still in the bag after you die, load your save or restart the game. |
+
+### Pack a weapon
+
+1. Take the bag [out of your trunk](#1--take-the-bag) and hold the weapon you want to pack.
+2. Press **F2**, then **2** for the weapons.
+3. Choose an empty place and press **Enter**.
+
+To take it out, choose its place and press **Enter** again. It goes straight into your hand. Press **1** to go back to the outfits.
+
+### Good to know
+
+- **Grenades and other throwables stay on you.** The game loses count of them in a bag.
+- **You need room to take a weapon out.** If you already carry as many as you can, pack or drop one first.
+- **Not while driving, swimming or falling**, like changing your outfit.
+- **The trunk of your car may show packed weapons too.** Take them out through the bag.
+- **An older save can lack a packed weapon.** You then get a new one, without its colors and accessories.
+
+> [!IMPORTANT]
+> **Take your weapons out of the bag before you remove this mod or go back to the original.** Without this version, nothing gives them back.
 
 ## New in 2.0: the Big Bag Update
 
@@ -45,6 +76,7 @@ https://github.com/user-attachments/assets/f93f570f-22c9-4816-9aa5-b77eeae1ae52
 | | |
 | --- | --- |
 | **Three outfits each** | Jason and Lucia have separate bags with three places each. |
+| **[Two weapons each](#weapons-in-the-bag)** | In the same bag, with their colors and accessories. |
 | **The complete look** | An outfit is everything you have on: clothes, shoes, hats, glasses, jewelry and hair. |
 | **[Hair saved with it](#save-your-hair-with-the-outfit)** | Bring back the hair you packed, or keep the hair you have now. One key switches between them. |
 | **Change anywhere** | Outdoors too, with a short fade to black. |
@@ -98,7 +130,7 @@ The installer works offline and needs no admin rights. It never changes a game f
 
 **Please use the installer instead of copying files by hand.** VISE's texture plugin only looks for the game beside the launcher's `.exe`, or in a folder called `game` next to the launcher's folder. If yours is somewhere else, the installer makes a folder link with that name. Without it, the bags are completely black.
 
-**Updating from 1.0.1?** Do the same. Your packed outfits stay.
+**Do you have the original Outfit-Bag?** This version replaces it, so do the same. Your packed outfits and the bags you bought stay.
 
 **Something went wrong?** Run `Install.cmd` again; it does no harm. If you ask for help, send the file `install-log.txt` it leaves in its folder.
 
@@ -138,12 +170,13 @@ The link belongs **next to** the runner folder, not inside it. For LarpMoreBette
 | Runner | Status |
 | --- | --- |
 | [Larp More Better](https://github.com/larp-more-better/larp-more-better) 0.8.1 with VISE 0.9.5 | Tested in Story Mode |
+| VODKA with VISE 0.9.8 | Weapons tested in Story Mode |
 | Other Windows runners with VISE 0.9.5 | Should work, not tested |
 | Windows runners on Linux under Proton or Wine, such as PengVIn with `run.sh` | Experimental, not tested in the game |
 | Native Linux runners | Not supported yet |
 | Runners without `plugins/vise-textures.asi` | Not supported. The bags would have no colors |
 
-Tested on one PC with frame generation on. If it works on your runner, open an issue and tell us, so it can be added to the table.
+The first line is the original mod, tested by its author on one PC with frame generation on. The weapons were tested on one other PC. If it works on your runner, open an issue and tell us, so it can be added to the table.
 
 ## Your first outfit
 
@@ -271,8 +304,10 @@ The bag comes off when you get into a vehicle and returns when you get out. Pres
 | --- | --- | --- |
 | Open trunk | Take the bag out / put it back | B |
 | Anywhere | Open the bag | F2 |
-| Panel | Choose an outfit, style or color | ↑ ↓ |
+| Panel | Outfits / weapons | 1 / 2 |
+| Panel | Choose an outfit, weapon, style or color | ↑ ↓ |
 | Panel | Pack into an empty place / put the outfit on | Enter |
+| Panel, weapons | Pack the weapon in your hand / take one out | Enter |
 | Panel | Change the name, style or color | ← → |
 | Panel | Replace an outfit with what you're wearing | Space, twice |
 | Panel | Take an outfit out for good | Delete, twice |
@@ -298,6 +333,8 @@ You need a keyboard: F2, B, Delete and the number keys have no controller button
 - **Your hair didn't change with the outfit?** Press **3** in the panel until it says *HAIR: SAVED*, then put the outfit on again.
 - **An outfit says "Not loaded yet"?** The game hasn't loaded those clothes. Visit a wardrobe, then try again.
 - **"Go indoors to pack an outfit"?** Packing works inside buildings. Changing works anywhere.
+- **"No room. Pack or drop a weapon first."?** You carry as many weapons as you can. The one you wanted stays in the bag.
+- **A weapon won't go in the bag?** Throwables can't be packed. If you carry two of the same model, the bag may give it back to you.
 - **The bag appears a few seconds late?** That is on purpose. The mod waits until you have been playing for 5 seconds, so it can't disturb loading.
 - **B or F2 does something else too?** Another mod uses the same key. [Choose a different one](#controls).
 
@@ -305,7 +342,7 @@ If you report a problem, include your runner and version, and the lines in `vise
 
 ## Uninstalling
 
-Close the game and delete these from the runner folder:
+**First take your weapons out of the bag**, with both characters, and save. Then close the game and delete these from the runner folder:
 
 - `scripts\outfit_bag.luau` and the folder `scripts\outfit_bag`
 - `mods\textures\outfit_bag`
@@ -316,7 +353,11 @@ If the installer made the `game` link and no other mod needs it, delete **the li
 
 ## Credits
 
-Built on [VISE](https://github.com/letilav0/VISE) by letilav0, using its UI kit, body prop library and model and texture tools. Created by **1FalseMemory**. Mod and bag designs made with Claude Code. This is an independent Story Mode mod.
+Built on [VISE](https://github.com/letilav0/VISE) by letilav0, using its UI kit, body prop library and model and texture tools. [Outfit-Bag](https://github.com/1FalseMemory/Outfit-Bag) was created by **1FalseMemory**: the bags, the outfits, the stores, the installer and this page's pictures are theirs. This version adds the weapons. Mod and bag designs made with Claude Code. This is an independent Story Mode mod.
+
+## For modders
+
+The weapon code is in `scripts/outfit_bag.luau`, in the table `arms`. `python tests/run.py` runs its tests outside the game. It needs a 64-bit Lua 5.3 dll: give its path if you don't have Cheat Engine's.
 
 ## License
 

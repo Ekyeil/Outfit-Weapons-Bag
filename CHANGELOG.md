@@ -1,5 +1,12 @@
 # Changelog
 
+## Weapons Edition, based on 2.0.0
+
+- New: the bag also holds two weapons each for Jason and Lucia. Press F2, then 2.
+- Packed weapons leave the weapon wheel and keep their colors and accessories.
+- Grenades and other throwables can't be packed, because the game loses count of them.
+- Tests that run outside the game (`tests`).
+
 ## 2.0.0 · The Big Bag Update
 
 - New: 28 original bags, 16 for Lucia and 12 for Jason. Six of the game's own backpacks can be worn too.
