@@ -1,5 +1,5 @@
 @echo off
-title Outfit-Bag installer
+title Outfit-Weapons-Bag installer
 if not exist "%~dp0Install.ps1" goto zip
 if not exist "%~dp0mods\stream\addon" goto zip
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0Install.ps1" %*

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Outfit-Bag installer for Linux: for a Windows runner (.exe) under Proton or Wine, PengVIn's run.sh for example.
+# Outfit-Weapons-Bag installer for Linux: for a Windows runner (.exe) under Proton or Wine, PengVIn's run.sh for example.
 # Finds the runner and the game by itself, copies the mod there and, if needed, links the game folder.
 # Works offline, needs no root and changes no game file. Start it with:   bash Install.sh
 # Also: bash Install.sh --runner <folder> --game <folder> --yes (asks nothing)   --look <folder> (where to search, may be repeated)
@@ -154,8 +154,9 @@ NATIVE='This is the native Linux version of a runner. It can not show the bags y
 that load their models and colors (vise-vfs and vise-textures). The mod needs a Windows runner (.exe) under Proton or Wine.
 Nothing was installed.'
 
-version=$(sed -nE 's/.*log\("(Outfit-Bag|version) ([0-9.]+).*/\2/p' "$here/scripts/outfit_bag.luau" 2>/dev/null | tail -n 1)
-say "Outfit-Bag ${version:-?}, Linux installer (Proton / Wine)"
+version=$(sed -nE 's/.*log\("(Outfit-Weapons-Bag|version) ([0-9.]+).*/\2/p' "$here/scripts/outfit_bag.luau" 2>/dev/null | tail -n 1)
+say "Outfit-Weapons-Bag ${version:-?}, Linux installer (Proton / Wine)"
+say 'Outfits and weapons in one bag. Based on Outfit-Bag 2.0.0 by 1FalseMemory.'
 parts=(mods/stream/addon mods/textures/outfit_bag scripts/outfit_bag scripts/outfit_bag.luau)
 for part in "${parts[@]}"; do
     [ -e "$here/$part" ] || stop "$part is missing beside the installer. Extract the whole ZIP, then run Install.sh in the new folder."
@@ -307,9 +308,11 @@ done
 [ $moved -eq 0 ] || say "$moved of the mod's files were in the wrong place. They are now in outfit-bag-misplaced, which you can delete."
 
 say ''
-say "Done. Outfit-Bag ${version:-?} is installed ($count files)." "$GREEN"
+say "Done. Outfit-Weapons-Bag ${version:-?} is installed ($count files)." "$GREEN"
 say "  $runner"
 say ''
 say "Now start the game as you always do, open a car's trunk, stand at it and press B." "$GREEN"
+say 'With the bag on you: F2, then 1 for your outfits or 2 for your weapons.'
+say 'Take your weapons out of the bag before you ever remove this mod.' "$YELLOW"
 save_log
 exit 0

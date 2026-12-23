@@ -1,4 +1,4 @@
-# Outfit-Bag installer: finds your GTA VI launcher and game by itself, copies the mod there and, if needed, links the game folder.
+# Outfit-Weapons-Bag installer: finds your GTA VI launcher and game by itself, copies the mod there and, if needed, links the game folder.
 # Works offline, needs no admin rights and changes no game file.
 # Also: Install.ps1 -Runner <folder> -Game <folder> -Yes (asks nothing)   -Look <folders> (where to search)
 param([string]$Runner, [string]$Game, [switch]$Yes, [string[]]$Look)
@@ -110,10 +110,11 @@ function Pick($what, $list) {
 
 $version = '?'
 if (Has $here 'scripts\outfit_bag.luau') {
-    $m = Select-String -LiteralPath (Join-Path $here 'scripts\outfit_bag.luau') -Pattern 'log\("(?:Outfit-Bag|version) ([0-9.]+)' | Select-Object -Last 1
+    $m = Select-String -LiteralPath (Join-Path $here 'scripts\outfit_bag.luau') -Pattern 'log\("(?:Outfit-Weapons-Bag|version) ([0-9.]+)' | Select-Object -Last 1
     if ($m) { $version = $m.Matches[0].Groups[1].Value }
 }
-Say "Outfit-Bag $version" 'White'
+Say "Outfit-Weapons-Bag $version" 'White'
+Say 'Outfits and weapons in one bag. Based on Outfit-Bag 2.0.0 by 1FalseMemory.'
 foreach ($part in 'mods\stream\addon', 'mods\textures\outfit_bag', 'scripts\outfit_bag', 'scripts\outfit_bag.luau') {
     if (-not (Has $here $part)) { Stop-Install "$part is missing beside the installer. Right-click the ZIP, choose `"Extract All`", and run Install.cmd in the new folder." }
 }
@@ -227,8 +228,10 @@ if ($wrong.Count) {
     }
     Say "$($wrong.Count) of the mod's files were in the wrong place. They are now in outfit-bag-misplaced, which you can delete."
 }
-Say "`nDone. Outfit-Bag $version is installed ($count files)." 'Green'
+Say "`nDone. Outfit-Weapons-Bag $version is installed ($count files)." 'Green'
 Say "  $Runner"
 Say "`nNow start the game, open a car's trunk, stand at it and press B." 'Green'
+Say 'With the bag on you: F2, then 1 for your outfits or 2 for your weapons.'
+Say 'Take your weapons out of the bag before you ever remove this mod.' 'Yellow'
 Save-Log
 exit 0

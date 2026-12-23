@@ -3277,4 +3277,4 @@ vise.on_unload(function(reason)
     end
 end)
 
-log("Outfit-Bag 2.0.0 with weapons loaded. " .. OPEN_KEY .. " opens the bag, " .. TRUNK_KEY .. " takes it out at an open trunk")
+log("Outfit-Weapons-Bag 1.0.0 (Outfit-Bag 2.0.0 with weapons) loaded. " .. OPEN_KEY .. " opens the bag, " .. TRUNK_KEY .. " takes it out at an open trunk")
